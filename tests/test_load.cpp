@@ -2,11 +2,12 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Loads adolc_plugin.so via grunk::plugin::load_native and confirms it's reported as
-// loaded, that its "adolc" namespace table is visible to plain Lua, and that a real
-// adouble round-trips through it (construct, sin, tostring) - a real, if minimal,
-// exercise of the whole plugin, not just its own identity. ADOLC_PLUGIN_SO_PATH is set
-// by CMakeLists.txt to the built path of the adolc_plugin shared library target.
+// Loads adolc_plugin.so via its manifest (grunk::plugin::load_manifest) and confirms
+// it's reported as loaded, that its "adolc" namespace table is visible to plain Lua,
+// and that a real adouble round-trips through it (construct, sin, tostring) - a real,
+// if minimal, exercise of the whole plugin, not just its own identity.
+// ADOLC_PLUGIN_MANIFEST is set by CMakeLists.txt to the build-tree manifest that
+// grunk_add_plugin_manifest writes, which points at the built shared library.
 //
 // Requires ADOL-C + swig-adol-c to already be built and pointed at via ADTL_LIB_DIR
 // at configure time (see README.md) - there is no way to run this test without them,
@@ -24,7 +25,7 @@ TEST(Load, PluginLoadsAndReportsItself)
 {
     grunk::state state;
 
-    grunk::PluginInfo info = grunk::plugin::load_native(state, ADOLC_PLUGIN_SO_PATH);
+    grunk::PluginInfo info = grunk::plugin::load_manifest(state, ADOLC_PLUGIN_MANIFEST);
 
     EXPECT_EQ(info.name, "adolc");
 
@@ -44,7 +45,7 @@ TEST(Load, PluginLoadsAndReportsItself)
 TEST(Load, AdoubleRoundTripsThroughLua)
 {
     grunk::state state;
-    grunk::plugin::load_native(state, ADOLC_PLUGIN_SO_PATH);
+    grunk::plugin::load_manifest(state, ADOLC_PLUGIN_MANIFEST);
 
     // x:__tostring() rather than the Lua base-library global tostring(x) - this
     // env (like PluginLoadsAndReportsItself's own env above) has no base library

@@ -67,7 +67,7 @@ option(GRUNK_ADOLC_GENERATE_CODE "Regenerate the native adouble binding using th
 # install_grunk.cmake runs as its own `cmake -P` script, in its own separate
 # process, before this configure even starts - see pixi.toml's own `configure`
 # task, whose `depends-on` runs it first).
-find_package(grunk REQUIRED)
+find_package(grunk 0.6 REQUIRED)
 
 # ADOL-C itself (see README.md's "Building" section / scripts/install_adolc.sh) -
 # found via pkg-config, matching grunk-occt's own occt_adolc/ (its AD-enabled
@@ -105,7 +105,7 @@ target_link_libraries(adolc_plugin PRIVATE grunk::plugin PkgConfig::ADOLC)
 # Windows only (this repo is Linux-only today - see pixi.toml's own platforms -
 # but kept ready for if that scope ever widens, same as the LIBRARY/RUNTIME/ARCHIVE
 # split below already is): Windows has no RPATH/RUNPATH mechanism, so a DLL loaded
-# via an absolute path (grunk::plugin::load_native dlopens adolc_plugin this way)
+# via an absolute path (grunk loads adolc_plugin from its manifest's path this way)
 # needs grunk's own DLLs (grunk's libraries are SHARED now - see find_package
 # (grunk)'s own comment above) copied next to itself, since it searches its own
 # directory first for its own dependencies.
@@ -118,22 +118,23 @@ if (WIN32)
     )
 endif()
 
-# Step 8 (packaging polish, see DESIGN.md's "Packaging" - mirrors grunk-occt's own
-# identical addition): adolc_plugin is a runtime-loaded grunk plugin, never linked
-# against by a consuming application (grunk::plugin::load_native dlopens it by
-# path) - so there is no CMake target/package-config to export here, just the
-# built shared library itself. LIBRARY/RUNTIME/ARCHIVE cover every platform's own
-# convention for a SHARED target, even though this repo is currently Linux-only
-# (see pixi.toml's own platforms - LIBRARY is the one that actually applies
-# today, RUNTIME/ARCHIVE are here so this doesn't need revisiting if that
-# platform scope ever widens).
+# adolc_plugin is a runtime-loaded grunk plugin, never linked against by a consuming
+# application, so there is no CMake package config to export - just the library and
+# its manifest. grunk_add_plugin_manifest (shipped with grunk's CMake package) writes
+# share/grunk/plugins/adolc.yml, through which grunk::plugin::load / grunk.plugin.load
+# find the plugin by name in an installed prefix, plus a build-tree copy in
+# build/grunk-plugins (put that directory on GRUNK_PLUGIN_PATH to use the plugin
+# without installing it). The version is the plugin's own, from GRUNK_PLUGIN_INFO in
+# src/adolc_plugin.cpp - keep the two in step.
+grunk_add_plugin_manifest(adolc VERSION 2.7.2 TARGET adolc_plugin)
+
 install(TARGETS adolc_plugin
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
 
-# --- test harness: loads adolc_plugin via grunk::plugin::load_native and drives it
+# --- test harness: loads adolc_plugin via its build-tree manifest and drives it
 # through raw Lua via the sol2 state directly - matches grunk-occt's own test-harness
 # shape (see its DESIGN.md).
 if(GRUNK_ADOLC_TESTS)
@@ -147,7 +148,7 @@ if(GRUNK_ADOLC_TESTS)
     )
     target_link_libraries(runUnitTests PRIVATE grunk::plugin grunk::recipe GTest::gtest_main)
     target_compile_definitions(runUnitTests PRIVATE
-        ADOLC_PLUGIN_SO_PATH="$<TARGET_FILE:adolc_plugin>"
+        ADOLC_PLUGIN_MANIFEST="${CMAKE_BINARY_DIR}/grunk-plugins/adolc.yml"
     )
     add_dependencies(runUnitTests adolc_plugin)
 

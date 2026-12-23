@@ -111,18 +111,22 @@ pixi run generate_code         # regenerate generated/adouble.cpp from ADOL-C's 
 ## Packaging / installing
 
 `adolc_plugin` is a runtime-loaded grunk plugin - a consuming application never links against it,
-it dlopens it by path via `grunk::plugin::load_native` (matches grunk-occt's own `occt_plugin` -
-see its README's identical section). So there's no CMake package config to `find_package()` here,
-just the built shared library itself:
+grunk loads it by name through its plugin manifest (`share/grunk/plugins/adolc.yml`, written by
+`grunk_add_plugin_manifest` in `CMakeLists.txt`). So there's no CMake package config to
+`find_package()` here, just the shared library and its manifest:
 
 ```
 pixi run install   # -> build/install/lib/libadolc_plugin.so
+                   #    build/install/share/grunk/plugins/adolc.yml
 ```
 
-Point `grunk::plugin::load_native` (or its Python equivalent) at the installed path instead of a
-path under `build/` directly once you're consuming this outside the build tree - `examples/`/
-`tests/` in this repo itself still reference the build tree directly, since they're meant to run
-right after `build`, not `install`. `CMAKE_INSTALL_PREFIX` (set by the `configure` task,
+To use the plugin, let grunk find it by name - `grunk::plugin::load(state, "adolc")` in C++,
+`grunk.plugin.load(state, "adolc")` in Python, or `grunk.plugin.enable_autoload(state)` so that
+a recipe's `uses:` block loads it. grunk looks in the directories on `GRUNK_PLUGIN_PATH` first,
+then in the environment grunk itself is installed in. Right after a build, without installing,
+point `GRUNK_PLUGIN_PATH` at `build/grunk-plugins`, which holds a manifest pointing into the build
+tree (`pixi run run_examples` does exactly that); for an install, at
+`<prefix>/share/grunk/plugins`. `CMAKE_INSTALL_PREFIX` (set by the `configure` task,
 `build/install`) can be overridden - either edit `pixi.toml`'s own `configure` task, or run
 `cmake --install build --prefix <path>` yourself.
 

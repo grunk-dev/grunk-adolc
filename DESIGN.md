@@ -304,10 +304,11 @@ reason to carry the older, more verbose form forward into a brand-new repo.
 ## Packaging
 
 Mirrors grunk-occt's own identical "Packaging" entry (see its `DESIGN.md`) - `adolc_plugin`
-is a runtime-loaded grunk plugin, dlopened by path via `grunk::plugin::load_native`, never linked
-against by a consuming application, so `install()` here is just `GNUInstallDirs` +
-`install(TARGETS adolc_plugin LIBRARY/RUNTIME/ARCHIVE DESTINATION ...)` - no CMake package config,
-since there's no linkable target to export one for. Verified for real: `pixi run install` installs
+is a runtime-loaded grunk plugin, loaded by name through its manifest
+(`share/grunk/plugins/adolc.yml`, written by grunk's `grunk_add_plugin_manifest` since grunk
+v0.6.0), never linked against by a consuming application, so `install()` here is just
+`GNUInstallDirs` + `install(TARGETS adolc_plugin LIBRARY/RUNTIME/ARCHIVE DESTINATION ...)` plus the
+manifest - no CMake package config, since there's no linkable target to export one for. Verified for real: `pixi run install` installs
 `build/install/lib/libadolc_plugin.so`, and the full test suite still passes afterward.
 
 **Now reachable from grunk-occt's own `GRUNK_OCCT_ENABLE_AD` build**: grunk-occt's

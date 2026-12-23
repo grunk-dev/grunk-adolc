@@ -10,7 +10,7 @@
 # widens to macOS/Windows without needing a rewrite - bash isn't available on
 # Windows by default, but cmake itself is already a hard dependency everywhere this
 # script runs. Idempotent: skips the whole build if that prefix already looks
-# populated, so re-running this after a partial failure elsewhere doesn't rebuild
+# populated from the pinned GRUNK_REV, so re-running this after a partial failure elsewhere doesn't rebuild
 # grunk from scratch every time - matches scripts/install_adolc.sh's own pattern
 # (see its own comment for why .deps/, not build/_deps/).
 #
@@ -29,30 +29,30 @@
 
 cmake_minimum_required(VERSION 3.15)
 
-# Bumped 2026-11-13 from 583da89f0184ef6333000c45573da65a9dd551d0 (23 commits
-# behind) to 6bf642412c7d501101585a41370050386551f759 (grunk's own main, post PR
-# grunk-dev/grunk#315 merge) - catches this repo up to the same pin grunk-occt
-# and grunk-geoml already carry. Notable fixes picked up along the way (see
-# grunk-geoml's own scripts/install_grunk.cmake for the full per-bump history):
-# SOL_ALL_SAFETIES_ON=1 (checked sol2 getters everywhere - a mismatched
-# usertype argument now throws instead of silently corrupting memory),
-# with_std_vector's own cast_to_element by-value fix, classify_param's
-# REJECTED sentinel, a mutable-argument-in-parametric-env safeguard, a
-# DynamicFeature::as() dangling-pointer fix, Handle(Derived)->Handle(Base)
-# smart-pointer inheritance, and sol::meta_function::call registration for
-# Feature-wrapped operator(). Verified via a clean standalone build+test
-# against this new pin (no per-repo workaround needed here, unlike grunk-occt's
-# own geom_extras.hpp fix for SOL_ALL_SAFETIES_ON - this repo's own
-# adolc_plugin registration code had nothing that tripped over it).
-set(GRUNK_REV "6bf642412c7d501101585a41370050386551f759")
+# grunk v0.6.0 (plugin manifests, loading by name, ABI fingerprint). The plugin
+# must be built against the same grunk the Python package in pixi.toml was built
+# from (same pin there), or the ABI fingerprint check refuses to load it.
+# Bumped 2026-12-22 from 6bf642412c7d501101585a41370050386551f759.
+set(GRUNK_REV "2e244fdd087508e97ac059c70121b91a62d86958") # v0.6.1
 
 get_filename_component(PROJECT_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 set(GRUNK_PREFIX "${PROJECT_ROOT}/.deps/grunk")
 set(GRUNK_CHECKOUT "${PROJECT_ROOT}/build/_deps/grunk")
 
-if(EXISTS "${GRUNK_PREFIX}/lib/cmake/grunk/grunkConfig.cmake")
-    message(STATUS "grunk already installed at ${GRUNK_PREFIX} - skipping (delete this directory to force a rebuild).")
-    return()
+# The stamp records which GRUNK_REV the prefix was built from, so bumping the pin
+# rebuilds grunk instead of silently keeping an older install.
+set(GRUNK_STAMP "${GRUNK_PREFIX}/grunk_rev.txt")
+if(EXISTS "${GRUNK_STAMP}")
+    file(READ "${GRUNK_STAMP}" _installed_rev)
+    string(STRIP "${_installed_rev}" _installed_rev)
+    if(_installed_rev STREQUAL GRUNK_REV)
+        message(STATUS "grunk ${GRUNK_REV} already installed at ${GRUNK_PREFIX} - skipping (delete this directory to force a rebuild).")
+        return()
+    endif()
+endif()
+if(EXISTS "${GRUNK_PREFIX}")
+    message(STATUS "Removing ${GRUNK_PREFIX} (built from a different grunk revision)")
+    file(REMOVE_RECURSE "${GRUNK_PREFIX}")
 endif()
 
 # A small helper so every step below fails loudly (and stops the script) the same
@@ -93,4 +93,5 @@ run_or_die(COMMAND "${CMAKE_COMMAND}" -G Ninja -S . -B build
 run_or_die(COMMAND "${CMAKE_COMMAND}" --build build --parallel WORKING_DIRECTORY "${GRUNK_CHECKOUT}")
 run_or_die(COMMAND "${CMAKE_COMMAND}" --install build WORKING_DIRECTORY "${GRUNK_CHECKOUT}")
 
+file(WRITE "${GRUNK_STAMP}" "${GRUNK_REV}\n")
 message(STATUS "grunk installed to ${GRUNK_PREFIX}")

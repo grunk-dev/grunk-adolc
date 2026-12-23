@@ -19,8 +19,13 @@ Uses grunk's Python bindings (`pip install grunk`, or `pixi run install_python` 
 the grunk repo) rather than C++, since most grunk users script recipes from Python -
 see grunk-occt's own examples/run_example.py for the same choice and reasoning.
 
+The recipe's `uses:` block names the adolc plugin, and grunk loads it by name
+(grunk.plugin.enable_autoload) from the first directory that has its manifest: those
+on GRUNK_PLUGIN_PATH, then the environment grunk is installed in. `pixi run
+run_examples` points GRUNK_PLUGIN_PATH at the build tree's build/grunk-plugins.
+
 Usage:
-    python run_example.py /path/to/libadolc_plugin.so
+    GRUNK_PLUGIN_PATH=/path/to/build/grunk-plugins python run_example.py
 """
 
 import math
@@ -33,12 +38,11 @@ EXAMPLES_DIR = Path(__file__).resolve().parent
 
 
 def main() -> None:
-    if len(sys.argv) != 2:
-        sys.exit(f"usage: {sys.argv[0]} /path/to/libadolc_plugin.so")
-    adolc_plugin_path = sys.argv[1]
+    if len(sys.argv) != 1:
+        sys.exit(f"usage: GRUNK_PLUGIN_PATH=/path/to/build/grunk-plugins {sys.argv[0]}")
 
     state = grunk.state()
-    grunk.plugin.load_native(state, adolc_plugin_path)
+    grunk.plugin.enable_autoload(state)
 
     recipe = state.read(str(EXAMPLES_DIR / "test_adolc.grr.yml"))
 
