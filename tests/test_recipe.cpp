@@ -38,7 +38,7 @@ protected:
     static void SetUpTestSuite()
     {
         state_ = new grunk::state();
-        grunk::plugin::load_native(*state_, ADOLC_PLUGIN_SO_PATH);
+        grunk::plugin::load_manifest(*state_, ADOLC_PLUGIN_MANIFEST);
     }
 
     static void TearDownTestSuite()
